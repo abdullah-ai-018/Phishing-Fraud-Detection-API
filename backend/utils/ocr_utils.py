@@ -2,14 +2,30 @@ import os
 import re
 import easyocr
 
-# --------------------------------------------------
-# Initialize EasyOCR
-# --------------------------------------------------
+# ==========================================================
+# Lazy Load EasyOCR (Render Friendly)
+# ==========================================================
 
-reader = easyocr.Reader(
-    ['en', 'ur'],
-    gpu=False
-)
+_reader = None
+
+
+def get_reader():
+    """
+    Load EasyOCR only when required.
+    Prevents Render startup timeout.
+    """
+    global _reader
+
+    if _reader is None:
+        print("[OCR] Loading EasyOCR model...")
+        _reader = easyocr.Reader(
+            ["en", "ur"],
+            gpu=False
+        )
+        print("[OCR] EasyOCR Ready")
+
+    return _reader
+
 
 SUPPORTED_EXTENSIONS = {
     ".png",
@@ -21,9 +37,9 @@ SUPPORTED_EXTENSIONS = {
 }
 
 
-# --------------------------------------------------
+# ==========================================================
 # Image Validation
-# --------------------------------------------------
+# ==========================================================
 
 def validate_image(image_path):
 
@@ -33,16 +49,20 @@ def validate_image(image_path):
     ext = os.path.splitext(image_path)[1].lower()
 
     if ext not in SUPPORTED_EXTENSIONS:
-        raise ValueError("Unsupported image format.")
+        raise ValueError(
+            f"Unsupported image format: {ext}"
+        )
 
 
-# --------------------------------------------------
+# ==========================================================
 # OCR Extraction
-# --------------------------------------------------
+# ==========================================================
 
 def extract_text_from_image(image_path):
 
     validate_image(image_path)
+
+    reader = get_reader()
 
     try:
 
@@ -58,7 +78,6 @@ def extract_text_from_image(image_path):
             confidence = item[2]
 
             if confidence >= 0.40:
-
                 texts.append(item[1])
 
         return " ".join(texts)
@@ -70,9 +89,9 @@ def extract_text_from_image(image_path):
         )
 
 
-# --------------------------------------------------
+# ==========================================================
 # Sensitive Entity Detection
-# --------------------------------------------------
+# ==========================================================
 
 def extract_sensitive_entities(text):
 
@@ -108,7 +127,6 @@ def extract_sensitive_entities(text):
         matches = re.findall(pattern, text)
 
         if matches:
-
             entities[key] = matches
 
     return entities
